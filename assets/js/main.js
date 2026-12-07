@@ -1,10 +1,18 @@
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The intro video autoplays muted; respect reduced-motion preferences.
+// The intro video plays muted once the page has loaded. Phones and slow or metered
+// connections get the 640-pixel rendition (about 0.7 MB instead of 3.6 MB); with reduced
+// motion or Save-Data it waits for the play button and downloads nothing before that.
 const intro = document.querySelector('.intro-video');
-if (intro && reducedMotion) {
-  intro.removeAttribute('autoplay');
-  intro.pause();
+if (intro) {
+  const net = navigator.connection;
+  const saveData = Boolean(net && (net.saveData || /^(slow-2g|2g|3g)$/.test(net.effectiveType || '')));
+  const small = intro.dataset.srcSmall;
+  if (small && (saveData || window.matchMedia('(max-width: 680px)').matches)) intro.src = small;
+  if (!reducedMotion && !saveData) {
+    intro.preload = 'auto';
+    intro.play()?.catch(() => {});
+  }
 }
 
 // The Hugging Face demo loads only when asked, so the page keeps its own look
@@ -16,7 +24,16 @@ document.querySelectorAll('[data-space-src]').forEach((host) => {
     frame.title = 'UniT demo on Hugging Face Spaces';
     frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
     frame.allowFullscreen = true;
-    host.replaceChildren(frame);
+    // The note stays: a Space that is asleep, blocked or unreachable shows a blank frame.
+    const note = document.createElement('p');
+    note.className = 'hf-space-note';
+    const link = document.createElement('a');
+    link.href = host.dataset.spaceSrc;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Open the demo in a new tab';
+    note.append('Nothing showing after a minute? The Space may be asleep or blocked on this network. ', link, '.');
+    host.replaceChildren(frame, note);
     frame.focus();
   });
 });
@@ -183,7 +200,9 @@ function initImageLightbox() {
     let activePointers = new Map();
     let dragLast = null;
     let pinchStart = null;
-    let lastFocused = null;
+    let opener = null;
+    let inerted = [];
+    let enteredFullscreen = false;
     let moved = false;
 
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -221,35 +240,85 @@ function initImageLightbox() {
         setScale(scale * factor);
     };
 
+    const isOpen = () => !lightbox.hidden;
+    // The viewer is modal: the rest of the page is inert while it is open, and Tab cycles
+    // through the viewer's own buttons.
+    const focusables = () => [closeBtn, ...controls];
+
     const openLightbox = (sourceImg) => {
-        lastFocused = document.activeElement;
+        if (isOpen()) return;
+        // Focus returns to the figure that opened the viewer, however it was opened.
+        opener = sourceImg;
         resetView();
         lightboxImg.src = sourceImg.currentSrc || sourceImg.src;
         lightboxImg.alt = sourceImg.alt || 'Expanded image';
         lightbox.hidden = false;
+        inerted = Array.from(document.body.children).filter((el) => el !== lightbox && !el.inert);
+        inerted.forEach((el) => {
+            el.inert = true;
+        });
+        document.addEventListener('keydown', onKeydown);
         requestAnimationFrame(() => {
             lightbox.classList.add('open');
             document.body.classList.add('lightbox-open');
             closeBtn.focus({ preventScroll: true });
             if (typeof lightbox.requestFullscreen === 'function' && matchMedia('(max-width: 800px), (pointer: coarse)').matches) {
-                lightbox.requestFullscreen().catch(() => {});
+                lightbox.requestFullscreen().then(() => {
+                    enteredFullscreen = true;
+                }, () => {});
             }
         });
     };
 
     const closeLightbox = () => {
+        if (!isOpen()) return;
+        document.removeEventListener('keydown', onKeydown);
         lightbox.classList.remove('open');
         document.body.classList.remove('lightbox-open');
         resetView();
-        if (document.fullscreenElement === lightbox && typeof document.exitFullscreen === 'function') {
-            document.exitFullscreen().catch(() => {});
-        }
+        enteredFullscreen = false;
         lightbox.hidden = true;
         lightboxImg.removeAttribute('src');
-        if (lastFocused && typeof lastFocused.focus === 'function') {
-            lastFocused.focus({ preventScroll: true });
+        inerted.forEach((el) => {
+            el.inert = false;
+        });
+        inerted = [];
+        const back = opener;
+        opener = null;
+        const refocus = () => {
+            if (!isOpen() && back?.isConnected) back.focus({ preventScroll: true });
+        };
+        refocus();
+        // Leaving full screen moves focus again once it settles, so focus the figure after it.
+        if (document.fullscreenElement === lightbox && typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().then(refocus, refocus);
+        } else {
+            requestAnimationFrame(refocus);
         }
     };
+
+    // Keys work wherever focus is while the viewer is open (also after a click on the image).
+    function onKeydown(e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeLightbox();
+        } else if (e.key === 'Tab') {
+            const items = focusables();
+            const index = items.indexOf(document.activeElement);
+            const next = e.shiftKey
+                ? (index <= 0 ? items.length - 1 : index - 1)
+                : (index === -1 || index === items.length - 1 ? 0 : index + 1);
+            e.preventDefault();
+            items[next].focus();
+        } else if (e.key === '+' || e.key === '=') zoomBy(1.35);
+        else if (e.key === '-') zoomBy(1 / 1.35);
+        else if (e.key === '0') resetView();
+    }
+
+    // Leaving full screen (Escape, or the back gesture on a phone) closes the viewer too.
+    document.addEventListener('fullscreenchange', () => {
+        if (enteredFullscreen && document.fullscreenElement !== lightbox) closeLightbox();
+    });
 
     images.forEach((img) => {
         img.classList.add('zoomable-image');
@@ -271,13 +340,6 @@ function initImageLightbox() {
     lightboxImg.addEventListener('click', (e) => {
         e.stopPropagation();
     });
-    lightbox.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeLightbox();
-        if (e.key === '+' || e.key === '=') zoomBy(1.35);
-        if (e.key === '-') zoomBy(1 / 1.35);
-        if (e.key === '0') resetView();
-    });
-
     controls.forEach((btn) => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();

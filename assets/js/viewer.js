@@ -93,23 +93,73 @@ function evictStaleCaches() {
 function initDeferredDemo() {
     const demo = document.getElementById('examples');
     if (!demo) return;
+    const panel = demo.querySelector('.demo-ply-panel');
+    const messageEl = document.getElementById('demo-message');
+    const thumbStrip = demo.querySelector('.demo-thumbs');
+    const toolButtons = Array.from(demo.querySelectorAll('.demo-tools button'));
 
     let demoPromise = null;
     let ready = false;
+    let failed = false;
+    let gate = null;
+
+    const removeGate = () => {
+        if (!gate) return;
+        gate.remove();
+        gate = null;
+    };
+
+    // The viewer cannot start (no WebGL, or three.js did not arrive): show the recorded
+    // fly-through of the selected scene instead, and switch it with the thumbnails.
+    const showFallback = () => {
+        failed = true;
+        removeGate();
+        toolButtons.forEach((b) => { b.disabled = true; });
+        // Measure and settings act on the 3D scene only; out of the video's way.
+        demo.querySelectorAll('.demo-tools').forEach((t) => { t.hidden = true; });
+        if (!panel || panel.querySelector('.demo-fallback')) return;
+        if (messageEl) messageEl.style.display = 'none';
+        const box = document.createElement('div');
+        box.className = 'demo-fallback';
+        const note = document.createElement('p');
+        note.className = 'demo-fallback-note';
+        note.setAttribute('role', 'status');
+        note.textContent = 'The 3D viewer is not available here, so this is a recorded fly-through of the scene.';
+        const video = document.createElement('video');
+        video.controls = true;
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        box.append(video, note);
+        panel.append(box);
+        const show = (thumb) => {
+            const src = thumb?.querySelector('video');
+            if (!src) return;
+            demo.querySelectorAll('.demo-thumb').forEach((t) => t.classList.toggle('selected', t === thumb));
+            video.poster = src.poster;
+            video.src = src.getAttribute('src');
+            video.setAttribute('aria-label', `Recorded fly-through: ${thumb.textContent.trim()}`);
+            if (!SAVING_DATA && !REDUCED_MOTION?.matches) video.play().catch(() => {});
+        };
+        show(demo.querySelector('.demo-thumb.selected') || demo.querySelector('.demo-thumb'));
+        thumbStrip?.addEventListener('click', (e) => {
+            const thumb = e.target.closest?.('.demo-thumb');
+            if (thumb) show(thumb);
+        });
+    };
+
     const getDemo = () => {
+        if (failed) return Promise.reject(new Error('3D viewer unavailable'));
         if (!demoPromise) {
+            removeGate();
             demoPromise = initDemo().then(controller => {
                 ready = true;
                 return controller;
             }).catch(err => {
                 console.error('Failed to initialize demo:', err);
                 demoPromise = null;
-                const messageEl = document.getElementById('demo-message');
-                if (messageEl) {
-                    messageEl.textContent = 'The 3D viewer could not start. Check your connection and reload the page.';
-                    messageEl.style.display = 'flex';
-                    messageEl.style.opacity = '1';
-                }
+                showFallback();
                 throw err;
             });
         }
@@ -120,22 +170,52 @@ function initDeferredDemo() {
         getDemo().then(controller => controller && controller.showFull(key)).catch(() => {});
     };
 
-    document.querySelectorAll('a[href="#examples"]').forEach(link => {
-        link.addEventListener('click', () => requestAnimationFrame(() => startFull()), { once: true });
-    });
-
-    if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver((entries) => {
-            if (entries.some(e => e.isIntersecting)) startFull();
-        }, { rootMargin: '160px 0px', threshold: 0.01 });
-        io.observe(demo);
+    if (MANUAL_START && panel) {
+        // Phones and slow or metered connections: the selected scene's poster and a button.
+        gate = document.createElement('div');
+        gate.className = 'demo-start';
+        const poster = demo.querySelector('.demo-thumb.selected video')?.getAttribute('poster');
+        if (poster) gate.style.backgroundImage = `url("${poster}")`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button';
+        button.textContent = MANUAL_START_LABEL;
+        const note = document.createElement('p');
+        note.textContent = MANUAL_START_NOTE;
+        gate.append(button, note);
+        panel.append(gate);
+        if (messageEl) messageEl.style.display = 'none';
+        button.addEventListener('click', () => startFull());
+    } else {
+        document.querySelectorAll('a[href="#examples"]').forEach(link => {
+            link.addEventListener('click', () => requestAnimationFrame(() => startFull()), { once: true });
+        });
+        if ('IntersectionObserver' in window) {
+            const io = new IntersectionObserver((entries) => {
+                if (entries.some(e => e.isIntersecting)) {
+                    io.disconnect();
+                    startFull();
+                }
+            }, { rootMargin: '160px 0px', threshold: 0.01 });
+            io.observe(demo);
+        }
     }
+
+    // Before the viewer has wired its own thumbnail handlers, a thumbnail click starts it
+    // on that scene (the viewer's handlers stop the event once they exist).
+    thumbStrip?.addEventListener('click', (e) => {
+        const thumb = e.target.closest?.('.demo-thumb');
+        if (!thumb || ready || failed) return;
+        startFull(thumb.dataset.demo);
+    });
 
     // The settings and measure buttons are wired up once the viewer has
     // started; a click that arrives before then is replayed afterwards.
     demo.addEventListener('click', (e) => {
-        if (e.target.closest?.('.demo-thumb')) return;
-        const early = !ready && e.target.closest?.('#controls-toggle-btn, #measure-btn');
+        if (ready || failed || e.target.closest?.('.demo-thumb, .demo-start')) return;
+        const early = e.target.closest?.('#controls-toggle-btn, #measure-btn');
+        // Where the viewer waits for a tap, only the viewer's own buttons start it.
+        if (!early && MANUAL_START) return;
         startFull();
         if (early) getDemo().then(() => early.click()).catch(() => {});
     });
@@ -252,8 +332,21 @@ const MAX_INACTIVE_DECODED_BYTES = 120 * 1024 * 1024;
 // Phones and low-memory devices stream a uniform subsample first (any chunk
 // prefix is one, see the header comment); "Load all points" lifts the cap
 // for the rest of the visit. Desktops stream every point as before.
-const LIGHT_DEVICE = (window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false) ||
+// Save-Data and slow connections get the same subsample.
+const COARSE_POINTER = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
+const SAVING_DATA = (() => {
+    const c = navigator.connection;
+    return !!c && (c.saveData === true || /^(slow-2g|2g|3g)$/.test(c.effectiveType || ''));
+})();
+const LIGHT_DEVICE = COARSE_POINTER || SAVING_DATA ||
     (navigator.deviceMemory != null && navigator.deviceMemory <= 4);
+// On phones and slow or metered connections nothing streams until the visitor asks: the
+// first scene is about 17 MB even with the subsample.
+const MANUAL_START = COARSE_POINTER || SAVING_DATA;
+const MANUAL_START_LABEL = 'Load the 3D scene';
+const MANUAL_START_NOTE = 'About 17 MB. Or pick a scene below.';
+// Recorded fly-throughs and thumbnails respect reduced motion.
+const REDUCED_MOTION = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const LIGHT_POINT_BUDGET = 2_000_000;
 
 window.__UNIT_DEMO_PERF = window.__UNIT_DEMO_PERF || {
@@ -287,34 +380,52 @@ window.__UNIT_DEMO_PERF = window.__UNIT_DEMO_PERF || {
     status: 'idle'
 };
 
+// three.js r128 and its OrbitControls, byte-identical to the npm release (tools/check.mjs
+// checks the hashes). Served from this page so the viewer does not depend on a CDN that some
+// networks cannot reach.
 const DEMO_DEPENDENCY_SCRIPTS = [
-    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-    'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'
+    'assets/js/vendor/three-r128.min.js',
+    'assets/js/vendor/OrbitControls-r128.js'
 ];
+// A script that neither loads nor fails (a stalled connection) counts as failed after this.
+const SCRIPT_TIMEOUT_MS = 15000;
 
 let demoDependenciesPromise = null;
 
-function loadScriptOnce(src) {
+function loadScriptOnce(src, timeoutMs = SCRIPT_TIMEOUT_MS) {
     return new Promise((resolve, reject) => {
         const absoluteSrc = new URL(src, document.baseURI).href;
-        const existing = Array.from(document.scripts).find(s => s.src === absoluteSrc);
-        if (existing) {
-            if (existing.dataset.loaded === 'true') {
-                resolve();
-                return;
-            }
-            existing.addEventListener('load', () => resolve(), { once: true });
-            existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+        let script = Array.from(document.scripts).find(s => s.src === absoluteSrc);
+        if (script && script.dataset.loaded === 'true') {
+            resolve();
             return;
         }
-        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+            // Drop the stalled element so a later attempt starts a fresh request.
+            script.remove();
+            reject(new Error(`Timed out loading ${src}`));
+        }, timeoutMs);
+        const done = (ok) => {
+            clearTimeout(timer);
+            if (ok) resolve();
+            else reject(new Error(`Failed to load ${src}`));
+        };
+        if (script) {
+            script.addEventListener('load', () => done(true), { once: true });
+            script.addEventListener('error', () => done(false), { once: true });
+            return;
+        }
+        script = document.createElement('script');
         script.src = src;
         script.async = false;
         script.onload = () => {
             script.dataset.loaded = 'true';
-            resolve();
+            done(true);
         };
-        script.onerror = () => reject(new Error(`Failed to load ${src}`));
+        script.onerror = () => {
+            script.remove();
+            done(false);
+        };
         document.head.appendChild(script);
     });
 }
@@ -328,6 +439,9 @@ function ensureDemoDependencies() {
                 if (!window.THREE || !window.THREE.OrbitControls) {
                     throw new Error('Three.js demo dependencies did not initialize');
                 }
+            }, (err) => {
+                demoDependenciesPromise = null;
+                throw err;
             });
     }
     return demoDependenciesPromise;
@@ -420,6 +534,29 @@ async function initDemo() {
     const isActiveThumbVideo = (v, token = activeThumbToken) =>
         v && v === activeThumbVideo && token === activeThumbToken;
 
+    // The selected thumbnail loops its fly-through unless the visitor prefers reduced
+    // motion or pauses it with the button under the strip (WCAG 2.2.2).
+    let thumbMotion = !REDUCED_MOTION?.matches;
+    const motionBtn = document.getElementById('thumb-motion-btn');
+    const syncMotionBtn = () => {
+        if (!motionBtn) return;
+        motionBtn.hidden = false;
+        motionBtn.textContent = thumbMotion ? 'Pause scene videos' : 'Play scene videos';
+    };
+    syncMotionBtn();
+    motionBtn?.addEventListener('click', () => {
+        thumbMotion = !thumbMotion;
+        syncMotionBtn();
+        const v = getSelectedVideo();
+        if (!v) return;
+        if (thumbMotion) {
+            v.preload = 'auto';
+            maintainActiveThumbLoop(v);
+        } else {
+            v.pause();
+        }
+    });
+
     const pauseInactiveThumbVideos = () => {
         thumbs.forEach(t => {
             const v = t.querySelector('video');
@@ -437,6 +574,10 @@ async function initDemo() {
 
     const tryPlay = (v, token = activeThumbToken) => {
         if (!isActiveThumbVideo(v, token)) return;
+        if (!thumbMotion) {
+            if (!v.paused) v.pause();
+            return;
+        }
         pauseInactiveThumbVideos();
         rewindIfAtEnd(v);
         if (!v.paused) return;
@@ -498,7 +639,7 @@ async function initDemo() {
         v.muted = true;
         v.loop = true;
         v.playsInline = true;
-        if (v.preload !== 'auto') v.preload = 'auto';
+        if (thumbMotion && v.preload !== 'auto') v.preload = 'auto';
         rewindIfAtEnd(v, true);
         armActiveThumbLoop(v, token);
         const start = () => {
@@ -2325,6 +2466,18 @@ class PointCloudViewer {
     // offset multiplied by the scene's bounding-sphere radius, same as
     // the one baked into DEMO_CONFIGS.  The orbit target is reset to the
     // origin so spin-around works as expected after the snap.
+    // Move the camera toward (factor < 1) or away from the orbit target: the keyboard and
+    // button path to what the wheel and pinch do.
+    zoomBy(factor) {
+        if (!this.camera || !this.controls) return;
+        const offset = this.camera.position.clone().sub(this.controls.target);
+        const distance = THREE.MathUtils.clamp(offset.length() * factor,
+            this.controls.minDistance, this.controls.maxDistance);
+        offset.setLength(distance);
+        this.camera.position.copy(this.controls.target).add(offset);
+        this.controls.update();
+    }
+
     setCameraOffset(cam) {
         const r = this._sceneRadius || 1;
         this.camera.position.set(r * cam.x, r * cam.y, r * cam.z);
@@ -2532,6 +2685,14 @@ class ViewerControls {
         this.toggle.addEventListener('click', () => this._togglePanel());
         const closeBtn = document.getElementById('controls-close');
         if (closeBtn) closeBtn.addEventListener('click', () => this._togglePanel(false));
+        // Escape closes the panel and gives focus back to its button.
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || !this.panel.classList.contains('open')) return;
+            this._togglePanel(false);
+            if (this.panel.contains(document.activeElement) || document.activeElement === document.body) {
+                this.toggle.focus();
+            }
+        });
         // Fill each slider's track up to its thumb.
         this.panel.addEventListener('input', (e) => {
             if (e.target.type === 'range') this._paintRange(e.target);
@@ -2658,6 +2819,8 @@ class ViewerControls {
     _bindButtons() {
         const reset = this._$('ctrl-reset');
         if (reset) reset.addEventListener('click', () => this._resetCurrent());
+        this._$('ctrl-zoom-in')?.addEventListener('click', () => this.viewer.zoomBy(1 / 1.25));
+        this._$('ctrl-zoom-out')?.addEventListener('click', () => this.viewer.zoomBy(1.25));
     }
 
     _syncInputs(cfg) {

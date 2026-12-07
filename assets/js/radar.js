@@ -122,7 +122,7 @@
 
   function buildSvg() {
     stage.textContent = '';
-    svg = s('svg', { viewBox: `0 0 ${L.W} ${L.H}`, class: 'rd-svg', role: 'img' });
+    svg = s('svg', { viewBox: `0 0 ${L.W} ${L.H}`, class: 'rd-svg', role: 'group' });
     stage.appendChild(svg);
     const defs = s('defs', {}, svg);
     const grad = s('linearGradient', { id: 'urd-fill', x1: '0', y1: '0', x2: '1', y2: '1' }, defs);
