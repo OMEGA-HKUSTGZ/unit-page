@@ -3823,8 +3823,25 @@ body.lightbox-open {
 .menu-toggle {
   display: none;
 }
+/* The lab site in Chinese. The page itself is English only. */
+.lang-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--text);
+  white-space: nowrap;
+}
 @media (max-width: 760px) {
-  .menu-toggle {
+  .lang-link {
+    margin-left: 4px;
+    padding: 0 10px;
+    border-left: 0;
+  }
+  /* The menu button needs main.js; without it the links wrap under the wordmark. */
+  :root[data-js] .menu-toggle {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3873,6 +3890,26 @@ body.lightbox-open {
   }
   .main-nav.is-open a + a {
     border-top: 1px solid #efe9e4;
+  }
+  :root:not([data-js]) .site-header {
+    height: auto;
+    padding-block: 12px 4px;
+  }
+  :root:not([data-js]) .header-inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  :root:not([data-js]) .lang-link {
+    margin-left: auto;
+  }
+  :root:not([data-js]) .main-nav {
+    display: flex;
+    flex-wrap: wrap;
+    order: 1;
+    flex-basis: 100%;
+    gap: 0 20px;
+    margin: 0;
+    font-size: 15px;
   }
 }
 
@@ -4145,4 +4182,140 @@ button,
   .rd-table {
     min-width: 320px;
   }
+}
+
+/* ---------- Viewer start gate, fallback and motion control (assets/js/viewer.js) ---------- */
+/* Phones and slow or metered connections see the scene's poster and a button first. */
+.demo-start {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background: var(--surface) center / cover no-repeat;
+}
+.demo-start::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(250, 248, 246, 0.55);
+}
+.demo-start > * {
+  position: relative;
+}
+.demo-start .button {
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.demo-start p {
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 14px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.85);
+}
+/* No WebGL, or three.js did not load: the recorded fly-through instead. */
+.demo-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+}
+.demo-fallback video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.demo-fallback-note {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+}
+.demo-tools[hidden] {
+  display: none;
+}
+.thumb-motion {
+  margin-top: 12px;
+  padding: 8px 14px;
+  font: 500 14px var(--body);
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.thumb-motion:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.zoom-buttons {
+  display: flex;
+  gap: 8px;
+}
+.zoom-buttons .ctrl-btn {
+  font-size: 18px;
+  line-height: 1;
+}
+/* The Hugging Face frame keeps a way out when the Space is asleep or unreachable. */
+.hf-space-note {
+  margin: 0;
+  padding: 12px clamp(14px, 3vw, 24px);
+  font-size: 14px;
+  color: var(--text);
+  border-top: 1px solid var(--line);
+}
+.hf-space-note a {
+  color: var(--brand-deep);
+}
+
+/* ---------- Without JavaScript ---------- */
+/* Containers that the scripts draw into stay out of the way; notes and tables stand in. */
+:root:not([data-js]) :is([data-method], [data-training], .an-ev, .ins-chart, .ins-chart + .ins-cap, .demo-hint, .demo-ply-panel, [data-space-load]) {
+  display: none;
+}
+.noscript-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+.noscript-note a {
+  color: var(--brand-deep);
+}
+.static-results {
+  overflow-x: auto;
+}
+.static-results table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.static-results caption {
+  margin-bottom: 10px;
+  text-align: left;
+  color: var(--text);
+}
+.static-results th,
+.static-results td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.static-results thead th {
+  font: 600 13px var(--heading);
+  color: var(--ink);
 }

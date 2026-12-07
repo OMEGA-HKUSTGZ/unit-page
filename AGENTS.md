@@ -37,3 +37,8 @@ Look at the page with `node tools/serve.mjs`: it serves the page at `/projects/u
 - Bump the viewer script URL and cache names when changing resource identity.
 - Publish and verify new media before making the viewer reference it.
 - Do not put point clouds back in this repository or rewrite its history; see README, Rollback.
+- Scripts come from this repository only: three.js r128 is vendored in `assets/js/vendor/` with pinned hashes.
+  Do not add a CDN `<script>`; the lab site's check rejects external scripts.
+- The no-JS results and Fig. 2 matrix in `index.html` are generated: after changing
+  `results-data.js` or `analysis-data.js`, run `node tools/static-results.mjs --write`.
+- Phones and Save-Data visitors start the 3D viewer by a tap; keep that gate, it saves about 17 MB.

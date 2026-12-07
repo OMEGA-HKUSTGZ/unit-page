@@ -26,7 +26,8 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="assets/css/style.css?v=20261119a" />
+    <script src="assets/js/omega-head.js?v=1"></script>
+    <link rel="stylesheet" href="assets/css/style.css?v=20261207" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -57,6 +58,7 @@
           <a href="../../hardware/">Platforms</a>
           <a href="../../join/">Join</a>
         </nav>
+        <a class="lang-link" href="../../zh-CN/projects/#unit" lang="zh-CN" hreflang="zh-CN" aria-label="中文版：OMEGA 课题组网站">中文</a>
       </div>
     </header>
 
@@ -115,13 +117,13 @@
           <video
             class="intro-video"
             src="assets/media/intro.mp4?v=20261115"
+            data-src-small="assets/media/intro-640.mp4?v=20261207"
             poster="assets/media/intro-poster.jpg?v=20261115"
-            autoplay
             muted
             loop
             playsinline
             controls
-            preload="metadata"
+            preload="none"
           ></video>
         </figure>
       </section>
@@ -190,6 +192,7 @@
               columns key frames. Pick a group size to step through it.
             </figcaption>
           </figure>
+          <noscript><p class="noscript-note">The step-through of the attention mask needs JavaScript. The <a href="https://arxiv.org/abs/2605.21131">paper</a> draws the same mask.</p></noscript>
 
           <div class="td" data-training>
             <div class="td-head">
@@ -217,6 +220,7 @@
             <span class="hint-touch">Drag to rotate, pinch to zoom, and tap a thumbnail below to switch scenes. <span class="hint-scene-strip">Swipe the strip to see more scenes.</span></span>
             Turn on <strong>Measure</strong> to check the real-world distance between any two points.
           </p>
+          <noscript><p class="noscript-note">The 3D viewer needs JavaScript. Recorded fly-throughs of the scenes: <a href="assets/media/examples/hkust_intr.mp4">HKUST(GZ) · INTR</a>, <a href="assets/media/examples/hkust_toy.mp4">HKUST(GZ) · Toy</a>, <a href="assets/media/examples/hkust_redbird.mp4">HKUST(GZ) · Red Bird</a>, <a href="assets/media/examples/drift.mp4">Drift</a>, <a href="assets/media/examples/gta_sfm.mp4">GTA SfM</a>, <a href="assets/media/examples/kitti.mp4">KITTI</a>.</p></noscript>
           <div class="demo-ply-panel">
             <div id="demo-message">Click a thumbnail to load the point cloud.</div>
             <div class="demo-tools" role="toolbar" aria-label="Viewer tools">
@@ -282,6 +286,13 @@
                     <span class="control-value" id="ctrl-rot-z-val">0°</span>
                   </div>
                 </div>
+                <div class="control-group">
+                  <div class="control-label" id="ctrl-zoom-label"><span>Zoom</span></div>
+                  <div class="zoom-buttons" role="group" aria-labelledby="ctrl-zoom-label">
+                    <button type="button" id="ctrl-zoom-out" class="ctrl-btn" aria-label="Zoom out">−</button>
+                    <button type="button" id="ctrl-zoom-in" class="ctrl-btn" aria-label="Zoom in">+</button>
+                  </div>
+                </div>
                 <div class="control-buttons">
                   <button type="button" id="ctrl-reset" class="ctrl-btn">Reset view</button>
                 </div>
@@ -314,6 +325,7 @@
               <span>KITTI</span>
             </button>
           </div>
+          <button type="button" id="thumb-motion-btn" class="thumb-motion" hidden>Pause scene videos</button>
         </div>
       </section>
 
@@ -359,6 +371,7 @@
           </div>
           <p>Three obstacles keep geometry models apart. UniT answers each with one idea.</p>
         </div>
+        <noscript><p class="noscript-note">The charts in this section need JavaScript. The numbers they plot are in the <a href="https://arxiv.org/abs/2605.21131">paper</a>.</p></noscript>
 
         <div class="an">
           <article class="an-ch ins" id="cap-views">
@@ -387,7 +400,19 @@
                   <span class="ins-mt">No existing paradigm covers all five capabilities</span>
                   <span class="an-src">Fig. 2</span>
                 </figcaption>
-                <div data-paradigms></div>
+                <div data-paradigms>
+                  <!-- static-paradigms:start -->
+                  <table class="pm">
+                    <thead><tr><th class="pm-m"></th><th>Online</th><th>Offline</th><th>Multi-modal</th><th>Long horizon</th><th>Metric scale</th></tr></thead>
+                    <tbody>
+                      <tr><th class="pm-m" scope="row"><strong>CUT3R</strong><span>frame-by-frame recurrence</span></th><td class="is-on"><span class="pm-mark" aria-label="Online: yes">✓</span></td><td><span class="pm-mark" aria-label="Offline: no">×</span></td><td><span class="pm-mark" aria-label="Multi-modal: no">×</span></td><td class="is-on"><span class="pm-mark" aria-label="Long horizon: yes">✓</span></td><td class="is-on"><span class="pm-mark" aria-label="Metric scale: yes">✓</span></td></tr>
+                      <tr><th class="pm-m" scope="row"><strong>VGGT</strong><span>joint offline inference</span></th><td><span class="pm-mark" aria-label="Online: no">×</span></td><td class="is-on"><span class="pm-mark" aria-label="Offline: yes">✓</span></td><td><span class="pm-mark" aria-label="Multi-modal: no">×</span></td><td><span class="pm-mark" aria-label="Long horizon: no">×</span></td><td><span class="pm-mark" aria-label="Metric scale: no">×</span></td></tr>
+                      <tr><th class="pm-m" scope="row"><strong>MapAnything</strong><span>offline, plus modality and scale parts</span></th><td><span class="pm-mark" aria-label="Online: no">×</span></td><td class="is-on"><span class="pm-mark" aria-label="Offline: yes">✓</span></td><td class="is-on"><span class="pm-mark" aria-label="Multi-modal: yes">✓</span></td><td><span class="pm-mark" aria-label="Long horizon: no">×</span></td><td class="is-on"><span class="pm-mark" aria-label="Metric scale: yes">✓</span></td></tr>
+                      <tr class="is-ours"><th class="pm-m" scope="row"><strong>UniT</strong><span>next-group prediction</span></th><td class="is-on"><span class="pm-mark" aria-label="Online: yes">✓</span></td><td class="is-on"><span class="pm-mark" aria-label="Offline: yes">✓</span></td><td class="is-on"><span class="pm-mark" aria-label="Multi-modal: yes">✓</span></td><td class="is-on"><span class="pm-mark" aria-label="Long horizon: yes">✓</span></td><td class="is-on"><span class="pm-mark" aria-label="Metric scale: yes">✓</span></td></tr>
+                    </tbody>
+                  </table>
+                  <!-- static-paradigms:end -->
+                </div>
               </figure>
               <div class="an-ev" data-an="views"></div>
             </div>
@@ -567,6 +592,32 @@
         </dl>
 
         <figure class="radar" id="radar" data-radar aria-label="Benchmark radar"></figure>
+        <!-- static-results:start -->
+        <noscript>
+          <div class="static-results" tabindex="0" role="region" aria-label="Results summary">
+            <table>
+              <caption>UniT against the compared methods in Tables 3 to 6 of the paper: the paper’s average rank over three benchmarks and three metrics, where 1 is best.</caption>
+              <thead><tr><th scope="col">Task</th><th scope="col">Setting</th><th scope="col">UniT</th><th scope="col">Best other method</th><th scope="col">Benchmarks</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Multi-view reconstruction</th><td>Scale-invariant, offline</td><td>2.56 (2nd of 5)</td><td>π³, 2.11</td><td>7-Scenes, NRGBD, DTU</td></tr>
+                <tr><th scope="row">Multi-view reconstruction</th><td>Scale-invariant, online</td><td>1.67 (1st of 5)</td><td>StreamVGGT, 2.11</td><td>7-Scenes, NRGBD, DTU</td></tr>
+                <tr><th scope="row">Multi-view reconstruction</th><td>Metric-scale, offline</td><td>1.33 (1st of 3)</td><td>DepthAnything3, 1.67</td><td>7-Scenes, NRGBD, DTU</td></tr>
+                <tr><th scope="row">Multi-view reconstruction</th><td>Metric-scale, online</td><td>1.67 (1st of 4)</td><td>CUT3R, 2.56</td><td>7-Scenes, NRGBD, DTU</td></tr>
+                <tr><th scope="row">Camera pose</th><td>Scale-invariant, offline</td><td>2.56 (2nd of 5)</td><td>π³, 1.56</td><td>Sintel, TUM-Dynamic, ScanNetV2</td></tr>
+                <tr><th scope="row">Camera pose</th><td>Scale-invariant, online</td><td>1.67 (1st of 5)</td><td>StreamVGGT, 2.78</td><td>Sintel, TUM-Dynamic, ScanNetV2</td></tr>
+                <tr><th scope="row">Camera pose</th><td>Metric-scale, offline</td><td>1.44 (1st of 3)</td><td>DepthAnything3, 1.56</td><td>Sintel, TUM-Dynamic, ScanNetV2</td></tr>
+                <tr><th scope="row">Camera pose</th><td>Metric-scale, online</td><td>1.89 (1st of 4)</td><td>TTT3R, 2.33</td><td>Sintel, TUM-Dynamic, ScanNetV2</td></tr>
+                <tr><th scope="row">Video depth</th><td>Scale-invariant, offline</td><td>3.11 (3rd of 5)</td><td>π³, 1.44</td><td>Sintel, Bonn, ETH3D</td></tr>
+                <tr><th scope="row">Video depth</th><td>Scale-invariant, online</td><td>2.22 (2nd of 5)</td><td>Stream3R, 1.56</td><td>Sintel, Bonn, ETH3D</td></tr>
+                <tr><th scope="row">Video depth</th><td>Metric-scale, offline</td><td>1.44 (1st of 3)</td><td>DepthAnything3, 2</td><td>Sintel, Bonn, ETH3D</td></tr>
+                <tr><th scope="row">Video depth</th><td>Metric-scale, online</td><td>1.67 (1st of 4)</td><td>TTT3R, 2.22</td><td>Sintel, Bonn, ETH3D</td></tr>
+                <tr><th scope="row">Monocular depth</th><td>Scale-invariant</td><td>3 (3rd of 9)</td><td>Stream3R, 2.22</td><td>Sintel, KITTI, NYUv2</td></tr>
+                <tr><th scope="row">Monocular depth</th><td>Metric-scale</td><td>1.67 (1st of 6)</td><td>MapAnything, 3</td><td>Sintel, KITTI, NYUv2</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </noscript>
+        <!-- static-results:end -->
       </section>
 
       <section class="section section-tint" id="citation">
@@ -603,10 +654,10 @@
     <script src="assets/js/results-data.js?v=20261118c" defer></script>
     <script src="assets/js/longhorizon-data.js?v=20261118c" defer></script>
     <script src="assets/js/results.js?v=20261118c" defer></script>
-    <script src="assets/js/radar.js?v=20261119a" defer></script>
+    <script src="assets/js/radar.js?v=20261207" defer></script>
     <script src="assets/js/analysis-data.js?v=20261118c" defer></script>
-    <script src="assets/js/analysis.js?v=20261118c" defer></script>
-    <script src="assets/js/main.js?v=20261119a" defer></script>
-    <script src="assets/js/viewer.js?v=20261119a" defer></script>
+    <script src="assets/js/analysis.js?v=20261207" defer></script>
+    <script src="assets/js/main.js?v=20261207" defer></script>
+    <script src="assets/js/viewer.js?v=20261207" defer></script>
   </body>
 </html>

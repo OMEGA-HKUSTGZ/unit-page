@@ -635,7 +635,8 @@
   {
     const host = document.querySelector('[data-paradigms]');
     const Pd = A.paradigms;
-    if (host && Pd) {
+    // index.html already carries the matrix (tools/static-results.mjs); build it only if absent.
+    if (host && Pd && !host.querySelector('table')) {
       const t = h('table', 'pm');
       const hr = h('tr');
       hr.appendChild(h('th', 'pm-m', ''));
